@@ -4,7 +4,7 @@
 #
 # Identity (product name, bundle id, plugin dir, version) comes from the metadata
 # dmse_add_plugin emits at CMake configure time (build/dmse_plugins/<Target>.json),
-# so there is nothing to keep in sync by hand. Run `cmake -B build` first.
+# so it stays in sync by itself. Run `cmake -B build` first.
 #
 # Usage:
 #   # everything, signed + notarized:
@@ -29,8 +29,8 @@ BUILD_DIR="${BUILD_DIR:-$REPO_ROOT/build}"
 META_DIR="$BUILD_DIR/dmse_plugins"
 
 # Refresh the configure BEFORE reading the metadata, so a version bump (or any other
-# CMakeLists change) is reflected in the version/identity we read below. Without this,
-# the per-target build step further down triggers the reconfigure instead, which
+# CMakeLists change) is reflected in the version/identity we read below. Left to itself,
+# the per-target build step further down triggers the reconfigure, which
 # rewrites the metadata only AFTER this loop already captured the stale version — so a
 # freshly bumped plugin would package under its previous version. Only when the dir is
 # already configured (otherwise fall through to the error below).

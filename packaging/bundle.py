@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Add each plugin's sample pack to the Windows installers and Linux tarballs.
 
-The "Windows and Linux builds" workflow builds both on GitHub without samples,
-since the packs are paid content and never go there. Download its two
+The "Windows and Linux builds" workflow builds both on GitHub with the samples
+left out, since the packs are paid content and stay off GitHub. Download its two
 artefacts, then run
 
     ./dmse bundle <plugin|all> <folder>
@@ -17,8 +17,8 @@ unzips them on its own). For every plugin it writes, into build/bundle/:
 and records their SHA-256 checksums in build/bundle/SHA256SUMS.txt. The
 version in a file name must be the one in the plugin's CMakeLists.txt, so a
 build from before the release commits were pushed is refused. A plugin whose
-impulse responses are loose in assets/ir rather than in samples.pak is refused
-too, since the builds from GitHub have none compiled in.
+impulse responses are loose in assets/ir is refused too, since the builds from
+GitHub read their impulse responses from samples.pak alone.
 """
 
 import argparse
@@ -184,8 +184,8 @@ def main():
             if not pack.exists() or not pack.with_name("samples.pak.json").exists():
                 problems.append(f"{product}: no sample pack in {plugin_dir}/assets/samples, run ./dmse convert first")
                 continue
-            # The builds from GitHub have no impulse responses compiled in, so
-            # they must be in the pack, where the converter now puts them.
+            # The builds from GitHub read their impulse responses from the pack
+            # alone, so they must be in it, where the converter now puts them.
             if any((ROOT / plugin_dir / "assets" / "ir").glob("*.flac")):
                 problems.append(f"{product}: its impulse responses are in {plugin_dir}/assets/ir rather than in "
                                 f"samples.pak, run ./dmse convert {plugin_dir.removesuffix('-plugin')} again")

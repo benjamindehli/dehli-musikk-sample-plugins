@@ -2,20 +2,20 @@
 #
 # macOS sign + package (+ notarize) — SHARED across all plugins.
 #
-# Product-neutral: the five identity vars are REQUIRED (no defaults — a forgotten one
-# used to silently package/mislabel Omni-84). Prefer package_all.sh, which derives all
+# Product-neutral: the five identity vars are REQUIRED, each set explicitly (a forgotten
+# one used to silently package/mislabel Omni-84). Prefer package_all.sh, which derives all
 # of them from the per-plugin metadata CMake emits (build/dmse_plugins/<Target>.json).
 # The installer lands in the plugin's own folder.
 #
 # Two modes:
-#   FREE (ad-hoc) — no Apple Developer account. Ad-hoc signs the artifacts (so they
+#   FREE (ad-hoc) — skips the Apple Developer account. Ad-hoc signs the artifacts (so they
 #     run on Apple Silicon) and builds an UNSIGNED, un-notarized .pkg. Buyers get a
 #     one-time Gatekeeper "unidentified developer" prompt (see ../PACKAGING.md).
 #         cmake --build build --target <TARGET>_All --config Release
 #         ADHOC=1 PRODUCT=... BUNDLE_ID=... PLUGIN_DIR=... TARGET=... VERSION=... \
 #           packaging/macos/sign_and_package.sh
 #
-#   PAID (Developer ID) — proper signed + notarized installer, no warnings.
+#   PAID (Developer ID) — proper signed + notarized installer that opens cleanly.
 #         DEV_ID_APP="Developer ID Application: NAME (TEAMID)" \
 #         DEV_ID_INSTALLER="Developer ID Installer: NAME (TEAMID)" \
 #         NOTARY_PROFILE="omni84-notary" \
@@ -45,7 +45,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"   # packaging/macos -> repo root
 BUILD_DIR="${BUILD_DIR:-$REPO_ROOT/build}"
 ART="$BUILD_DIR/$PLUGIN_DIR/${TARGET}_artefacts/Release"
-# Output lands in the plugin being packaged (not the shared script's folder), so each
+# Output lands in the plugin being packaged, so each
 # product's installer sits with its own repo. Omni-84 resolves to the same path as before.
 OUT="$REPO_ROOT/$PLUGIN_DIR/packaging/macos/build/$TARGET"
 ENTITLEMENTS="$SCRIPT_DIR/Standalone.entitlements"
@@ -86,10 +86,10 @@ cp -R "$VST3" "$STAGE/Library/Audio/Plug-Ins/VST3/"
 cp -R "$AU"   "$STAGE/Library/Audio/Plug-Ins/Components/"
 cp -R "$APP"  "$STAGE/Applications/"
 
-# Sample pack: samples ship as a memory-mapped pack, NOT inside the binaries. Install it
+# Sample pack: samples ship as a memory-mapped pack, OUTSIDE the binaries. Install it
 # system-wide (/Library/Application Support/DehliMusikk/<product>/) — the engine falls back
-# there when the per-user dev path is absent. WITHOUT this, a packed plugin is SILENT on a
-# buyer's machine. Plugins without a pack (embedded samples) skip this.
+# there when the per-user dev path is absent. A packed plugin NEEDS this to make a sound on
+# a buyer's machine. Plugins with embedded samples skip this.
 PACK_SRC="$REPO_ROOT/$PLUGIN_DIR/assets/samples/samples.pak"
 if [ -f "$PACK_SRC" ]; then
     echo "==> Staging sample pack ($(du -h "$PACK_SRC" | cut -f1 | tr -d ' '))"

@@ -3,20 +3,19 @@
 
 IndexNow is a ping: you host a key file at the root of the domain, then POST a
 list of changed URLs and the participating engines (Bing, Yandex, Seznam, Naver,
-Yep) come and look. Google is not one of them, so this supplements the sitemap
-index rather than replacing it.
+Yep) come and look. Google is outside that group, so this supplements the
+sitemap index.
 
-Nothing here needs a server. The key file is served by the user site, which owns
+Everything here works with static hosting. The key file is served by the user site, which owns
 the root of benjamindehli.github.io, and a key at the root authorises every URL
 on that host, including all thirteen project sites underneath it.
 
-The URLs come from the sitemaps ./dmse site already wrote, so this never invents
-one, and the <lastmod> in those sitemaps is what decides whether a page counts as
-changed. Submitting unchanged URLs is the thing IndexNow asks you not to do, so
-what was sent last time is remembered in site/.indexnow-state.json and only the
+The URLs come from the sitemaps ./dmse site already wrote, so every URL sent is
+one a sitemap lists, and the <lastmod> in those sitemaps is what decides whether a
+page counts as changed. IndexNow asks for changed URLs only, so what was sent last time is remembered in site/.indexnow-state.json and only the
 difference goes out.
 
-    ./dmse indexnow all             # show what would be sent, send nothing
+    ./dmse indexnow all             # dry run: show what would be sent
     ./dmse indexnow all --submit    # actually send it
     ./dmse indexnow all --all --submit
 
@@ -41,12 +40,12 @@ SITE_DIR = Path(__file__).resolve().parent
 ROOT = SITE_DIR.parent
 
 # The shared endpoint forwards a submission to every participating engine, so
-# there is no reason to ping bing.com and yandex.com separately.
+# one ping here covers bing.com and yandex.com too.
 DEFAULT_ENDPOINT = "https://api.indexnow.org/indexnow"
 KEY_FILE = SITE_DIR / "indexnow-key.txt"
 STATE_FILE = SITE_DIR / ".indexnow-state.json"
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-# IndexNow accepts 10000 URLs per request. Thirteen plugins come nowhere near
+# IndexNow accepts 10000 URLs per request. Thirteen plugins stay far below
 # it, but a batch that silently lost its tail would be worse than a slow loop.
 MAX_URLS = 10000
 KEY_RE = re.compile(r"^[A-Za-z0-9-]{8,128}$")
@@ -68,7 +67,7 @@ def die(msg: str) -> "NoReturn":  # noqa: F821
 def read_key(explicit=None) -> str:
     """The IndexNow key, from --key, the environment, or site/indexnow-key.txt.
 
-    The key is not a secret. It is published at the root of the domain as
+    The key is public. It is published at the root of the domain as
     <key>.txt, because serving it there is the whole proof of ownership, so
     committing it alongside the generator is fine and saves a setup step.
     """
@@ -151,13 +150,13 @@ def host_of(url: str) -> str:
 
 
 def trust_store():
-    """A verifying SSL context, working around interpreters that have no CAs.
+    """A verifying SSL context, working around interpreters with an empty trust store.
 
-    The python.org macOS installers bundle their own OpenSSL, which does not
-    read the system keychain, so a fresh install trusts nothing until its
-    Install Certificates.command has been run. certifi is a real CA bundle and
-    a fine answer where it exists. Turning verification off is not, which is why
-    that is nowhere in here: the request carries the key.
+    The python.org macOS installers bundle their own OpenSSL, which ignores the
+    system keychain, so a fresh install starts with an empty trust store and
+    fills it when its Install Certificates.command has been run. certifi is a
+    real CA bundle and a fine answer where it exists. Verification stays on in
+    every path here, since the request carries the key.
     """
     try:
         import certifi
@@ -171,7 +170,7 @@ APPLE_PYTHON = "/usr/bin/python3"
 
 
 def certificate_advice(endpoint: str) -> str:
-    """What to actually do about an interpreter that trusts no certificates."""
+    """What to actually do about an interpreter with an empty trust store."""
     command = Path(sys.prefix).parent.parent / "Install Certificates.command"
     lines = [
         f"  {sys.executable} has no CA certificates it can use, so it cannot",
@@ -189,7 +188,7 @@ def certificate_advice(endpoint: str) -> str:
 
 
 def submit(endpoint: str, host: str, key: str, key_location: str, urls):
-    """POST one batch. (status, body), or (None, reason) if it never got there."""
+    """POST one batch. (status, body), or (None, reason) if it failed on the way."""
     payload = json.dumps(
         {"host": host, "key": key, "keyLocation": key_location, "urlList": list(urls)}
     ).encode("utf-8")
@@ -210,7 +209,7 @@ def submit(endpoint: str, host: str, key: str, key_location: str, urls):
         if isinstance(reason, ssl.SSLCertVerificationError):
             return None, "no usable CA certificates\n" + certificate_advice(endpoint)
         return None, f"could not reach {endpoint}: {reason}"
-    except OSError as exc:  # a socket timeout and friends never become URLError
+    except OSError as exc:  # a socket timeout and friends arrive as plain OSError
         return None, f"could not reach {endpoint}: {exc}"
 
 
@@ -256,7 +255,7 @@ def main(argv=None) -> int:
 
     found = collect(plugin_dirs, args.out)
     for url in args.url:
-        found.setdefault(url, None)  # no lastmod, so it goes every time it is asked for
+        found.setdefault(url, None)  # lastmod is None, so it goes every time it is asked for
     if not found:
         die("no URLs found. Run ./dmse site first.")
 
@@ -292,8 +291,8 @@ def main(argv=None) -> int:
         batch = urls[start:start + MAX_URLS]
         status, body = submit(args.endpoint, host, key, key_location, batch)
         if status is None:
-            # It never reached the endpoint, so nothing is recorded and the next
-            # run offers the same URLs again.
+            # It failed before the endpoint, so the state file stays as it was and
+            # the next run offers the same URLs again.
             head, _, detail = body.partition("\n")
             warn(f"the submission did not go out: {head}")
             if detail:

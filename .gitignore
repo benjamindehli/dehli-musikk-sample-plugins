@@ -1,4 +1,4 @@
-# ── Sub-repositories (each is its own git repo — never tracked here) ────────
+# ── Sub-repositories (each is its own git repo, tracked there) ──────────────
 # The workspace root only versions the orchestration CMake + packaging scripts.
 *-plugin/
 dehli-musikk-sampler-engine/
@@ -29,8 +29,8 @@ __pycache__/
 # dmse signing config (local secrets)
 packaging/signing.env
 
-# Local record of which URLs have been announced to IndexNow. A cache, not
-# project state: losing it only means one redundant ping.
+# Local record of which URLs have been announced to IndexNow. A cache: losing
+# it only means one redundant ping.
 site/.indexnow-state.json
 
 # Local record of which description each other site last got (./dmse copy).

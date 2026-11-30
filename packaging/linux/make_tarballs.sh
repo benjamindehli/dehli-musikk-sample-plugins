@@ -11,7 +11,7 @@
 #   packaging/linux/make_tarballs.sh StyloPoly SubC        # subset
 #
 # Each tarball contains vst3/ + standalone/ + samples/ (the memory-mapped pack) and a
-# per-user install.sh (no root needed). Output: <plugin>/packaging/linux/build/
+# per-user install.sh (runs as the user). Output: <plugin>/packaging/linux/build/
 #   <Product>-<version>-linux-<arch>.tar.gz
 
 set -euo pipefail
@@ -23,8 +23,8 @@ META_DIR="$BUILD_DIR/dmse_plugins"
 ARCH="$(uname -m)"
 
 # Refresh the configure BEFORE reading the metadata, so a version bump (or any other
-# CMakeLists change) is reflected in the version/identity we read below. Without this,
-# the per-target build step further down triggers the reconfigure instead, which
+# CMakeLists change) is reflected in the version/identity we read below. Left to itself,
+# the per-target build step further down triggers the reconfigure, which
 # rewrites the metadata only AFTER this loop already captured the stale version — so a
 # freshly bumped plugin would tarball under its previous version. Only when the dir is
 # already configured (otherwise fall through to the error below).
@@ -76,8 +76,8 @@ PY
     cp -r "$VST3" "$STAGE/vst3/"
     cp "$APP" "$STAGE/standalone/"
 
-    # Memory-mapped sample pack — without it the plugin is silent (embedded-sample
-    # plugins have no pack and skip this).
+    # Memory-mapped sample pack. The plugin needs it to make a sound (embedded-sample
+    # plugins carry their samples in the binary and skip this).
     PACK="$REPO_ROOT/$PLUGIN_DIR/assets/samples/samples.pak"
     if [ -f "$PACK" ]; then
         mkdir -p "$STAGE/samples"

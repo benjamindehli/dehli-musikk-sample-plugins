@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Write each plugin's product description for the sites that are not built
-from the repo, so they are pasted rather than retyped.
+"""Write each plugin's product description for the sites built outside the
+repo, ready to paste.
 
     ./dmse copy subc
     ./dmse copy all
@@ -11,13 +11,13 @@ Norwegian version in Description/no.md: a few paragraphs and a "## Features"
 list, written by hand. From it and the README this writes, per plugin, into
 build/copy/<plugin>/:
 
-  gumroad.html  the store page: the description, then the README without its
+  gumroad.html  the store page: the description, then the README minus its
                 title, the link to the product page, the technical
-                specification (the store's editor has no tables) and the notes
-                about the repository. Open it, press "Copy description" and
-                paste it into the store's editor below the video, which a paste
-                cannot carry. Images point at the files in the plugin's public
-                GitHub repository.
+                specification (it would need a table, which the store's
+                editor lacks) and the notes about the repository. Open it,
+                press "Copy description" and paste it into the store's editor
+                below the video, which a paste leaves behind. Images point at
+                the files in the plugin's public GitHub repository.
   kvr.html      the HTML block for the KVR product page: the video, the
                 description and a link to the product page.
 
@@ -30,10 +30,10 @@ field and every other product is left as it is.
 
 The texts describe what is released: the README and the description are read
 as they are at the plugin's latest release tag (v2.1.0 and so on), and images
-point at that tag, so a feature that is only on main does not show up on the
-store before it ships. A file that is newer than every tag, such as a first
+point at that tag, so a feature that is only on main reaches the store once it
+ships. A file that is newer than every tag, such as a first
 description, is read from the working copy. With --unreleased, everything is
-read from the working copy instead, to see what the next release will say.
+read from the working copy, to see what the next release will say.
 
 Every run ends with the texts that differ from what each site last got, so
 only those pages need opening. After pasting, record it:
@@ -41,7 +41,7 @@ only those pages need opening. After pasting, record it:
     ./dmse copy subc --published gumroad     # or kvr, or all
 
 The dehlimusikk.no text is recorded when --dehlimusikk writes it. The record
-is site/.copy-state.json, a local file that is not committed: losing it only
+is site/.copy-state.json, a local file kept out of git: losing it only
 means every text shows as changed once. A plugin whose Description/en.md has
 changed since its Description/no.md is named too, since the Norwegian text
 then needs a look.
@@ -78,7 +78,7 @@ SITE_NAMES = {"gumroad": "the store", "kvr": "KVR", "dehlimusikk": "dehlimusikk.
 GITHUB_RE = re.compile(r"github\.com[:/]([^/]+)/([^/.]+?)(?:\.git)?/?$")
 RELEASE_TAG_GLOB = "v[0-9]*"
 
-# Set by --unreleased: read the working copy rather than the latest release.
+# Set by --unreleased: read everything from the working copy.
 UNRELEASED = False
 _TAGS = {}
 
@@ -99,7 +99,7 @@ def release_tag(plugin_dir: Path):
 
 def read_file(plugin_dir: Path, relative: str):
     """A file's text as released, or from the working copy when the latest
-    release does not have it. None when it exists in neither."""
+    release lacks it. None when it exists in neither."""
     tag = release_tag(plugin_dir)
     if tag:
         done = subprocess.run(
@@ -171,7 +171,7 @@ def repo_files_url(plugin_dir: Path):
 
 
 def read_description(plugin_dir: Path, language: str):
-    """The blocks of Description/<language>.md, or None when there is none."""
+    """The blocks of Description/<language>.md, or None when the file is missing."""
     text = read_file(plugin_dir, f"Description/{language}.md")
     if text is None:
         return None
@@ -186,7 +186,7 @@ def store_description(plugin_dir: Path) -> tuple[str, str]:
     renderer = StoreRenderer(refs, RepoImages(repo_files_url(plugin_dir)))
 
     # The README opens with a link to the product page, which the store page
-    # does not need. The written description, where there is one, takes the
+    # drops. The written description, where there is one, takes the
     # place of the README's opening lines.
     intro = read_description(plugin_dir, "en") or [
         b for b in intro
@@ -246,7 +246,7 @@ def kvr_list(items, renderer, indent: str) -> str:
 
 
 def kvr_text(plugin_dir: Path):
-    """The KVR block, or None when the plugin has no description yet."""
+    """The KVR block, or None before the plugin has a description."""
     blocks = read_description(plugin_dir, "en")
     if blocks is None:
         return None
@@ -271,8 +271,8 @@ def kvr_text(plugin_dir: Path):
 def equipment_links(plugin_dir: Path):
     """Equipment pages on the site, as (name, site path): every page in
     site/equipment.json, under each name it is known by, and the pages the
-    plugin's current README links to. Equipment pages are not tied to a
-    release, so the README is read from the working copy."""
+    plugin's current README links to. Equipment pages stand apart from
+    releases, so the README is read from the working copy."""
     links = []
     if EQUIPMENT_FILE.is_file():
         for path, names in json.loads(EQUIPMENT_FILE.read_text(encoding="utf-8")).items():
@@ -443,7 +443,7 @@ def save_state(state: dict) -> None:
 
 def changed_since(path: Path) -> float:
     """When a file last changed: now if it has uncommitted changes, otherwise
-    its last commit, or 0 when git cannot say."""
+    its last commit, or 0 when git fails to say."""
     try:
         status = subprocess.run(
             ["git", "-C", str(path.parent), "status", "--porcelain", "--", path.name],

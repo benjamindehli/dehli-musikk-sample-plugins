@@ -31,8 +31,8 @@
 #endif
 #ifndef MyAppGuid
   ; Stable per-product GUID — REQUIRED. Use windowsAppGuid from the plugin's metadata
-  ; json (a deterministic UUID of the bundle id). Products must NOT share a GUID, or
-  ; their installers upgrade-replace each other.
+  ; json (a deterministic UUID of the bundle id). Each product must have a GUID of its
+  ; own, or their installers upgrade-replace each other.
   #error Pass /DMyAppGuid=<windowsAppGuid from build\dmse_plugins\<Target>.json>
 #endif
 #ifndef MyVersion
@@ -45,8 +45,8 @@
 #define MyPublisher "DehliMusikk"
 #define ArtRelease BuildDir + "\" + MyDir + "\" + MyTarget + "_artefacts\Release"
 
-; Sample pack: samples ship as a memory-mapped pack, NOT inside the binaries, and NOT
-; inside this installer either. The pack is paid content and never goes to GitHub, where
+; Sample pack: samples ship as a memory-mapped pack, SEPARATE from the binaries and
+; from this installer. The pack is paid content and stays off GitHub, where
 ; this installer is built, so Setup.exe takes samples.pak and samples.pak.json from the
 ; folder it is run from ({src}) at install time. `./dmse bundle` on the Mac zips them
 ; with it, one zip per plugin. They install to {commonappdata} (C:\ProgramData)
@@ -102,7 +102,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Code]
 // Windows opens a zip like a folder, and running Setup.exe from there unpacks only
-// Setup.exe, so the pack beside it is not found. Say so before anything is installed.
+// Setup.exe, so the pack beside it is missing. Say so before anything is installed.
 function InitializeSetup(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{src}\samples.pak')) and

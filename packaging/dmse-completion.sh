@@ -3,7 +3,7 @@
 # Enable it by sourcing this file from your shell rc, e.g. in ~/.zshrc:
 #     source ~/Repos/dehli-musikk-sample-plugins/packaging/dmse-completion.sh
 # then open a new shell (or `source ~/.zshrc`). Completes commands, plugin names,
-# and build kinds. Plugin names come from `dmse __plugins` (fast, no build), so
+# and build kinds. Plugin names come from `dmse __plugins` (fast, registry only), so
 # they stay correct as plugins are added or removed.
 
 _dmse_commands="list convert build rebuild run test format package tarball bundle screenshots site copy configure help"

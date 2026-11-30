@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# @PRODUCT@ @VERSION@ — Linux installer (per-user, no root needed).
+# @PRODUCT@ @VERSION@ — Linux installer (per-user, runs as the user).
 #
 #   ./install.sh              install VST3 + Standalone + samples for this user
 #   ./install.sh --uninstall  remove them again
@@ -47,7 +47,7 @@ if [ -f "standalone/$PRODUCT" ]; then
     chmod +x "$BIN_DEST/$PRODUCT"
 
     # App icon: lives with the product's data; the .desktop entry uses the
-    # absolute path (works everywhere, no icon-theme cache to refresh).
+    # absolute path (works everywhere, and the icon-theme cache stays as it is).
     ICON_LINE=""
     if [ -f "icon.png" ]; then
         mkdir -p "$DATA_DEST"

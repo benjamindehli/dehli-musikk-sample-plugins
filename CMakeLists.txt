@@ -21,8 +21,8 @@ endif()
 
 project(Omni84Suite VERSION 0.1.0 LANGUAGES C CXX)
 
-# Single-config generators default to NO build type = unoptimized binaries that the
-# packaging scripts then can't find (they expect .../_artefacts/Release). Default to
+# Single-config generators default to an EMPTY build type = unoptimized binaries in a
+# folder the packaging scripts then miss (they expect .../_artefacts/Release). Default to
 # Release; pass -DCMAKE_BUILD_TYPE=Debug explicitly when debugging.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
@@ -40,9 +40,9 @@ enable_testing()
 
 # ---------------------------------------------------------------------------
 # JUCE — fetched once here and shared by every sub-project.
-# A plain variable, not a cache entry: a cached tag would pin every existing build
-# dir to whatever version it was first configured with, so a bump here would never
-# reach them.
+# A plain variable. A cached tag would pin every existing build dir to whatever
+# version it was first configured with, so they would keep that version after a
+# bump here.
 # ---------------------------------------------------------------------------
 include(FetchContent)
 
@@ -59,7 +59,7 @@ FetchContent_MakeAvailable(JUCE)
 # Shared plugin declaration: dmse_add_plugin(Target PRODUCT_NAME ... PLUGIN_CODE ...
 # VERSION ...) — the whole per-product build (juce_add_plugin constants, shared entry
 # point, asset embed, pack install, custom standalone, packaging metadata) lives in the
-# ENGINE repo so it's versioned once, not copy-pasted 13×.
+# ENGINE repo so it's versioned once, in one place for all 13.
 include(dehli-musikk-sampler-engine/cmake/DmsePlugin.cmake)
 
 # ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ add_subdirectory(subc-plugin)
 add_subdirectory(ds-plugin-converter)
 
 # The authoring app (its own repo, like the plugins) — optional, so a checkout
-# without it still configures.
+# that lacks it still configures.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dehli-musikk-sampler-plugin-editor/CMakeLists.txt")
     add_subdirectory(dehli-musikk-sampler-plugin-editor)
 endif()

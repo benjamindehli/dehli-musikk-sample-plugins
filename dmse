@@ -2,7 +2,7 @@
 #
 # dmse — one entry point for the Dehli Musikk sample-plugin workflow.
 #
-# Instead of remembering the exact cmake / converter / packaging incantations,
+# It holds the exact cmake / converter / packaging incantations, so you
 # run:  ./dmse <command> [plugin] [options]
 #
 # A "plugin" is matched loosely against its folder, target, or product name, so
@@ -12,11 +12,11 @@
 #   ./dmse list                 # every plugin + the name you can pass
 #   ./dmse convert omni-84      # DecentSampler/ -> assets/ (reconvert)
 #   ./dmse build omni-84        # build the Standalone (fast); add "all" for AU+VST3+Standalone
-#   ./dmse rebuild omni-84      # targeted CLEAN rebuild (use when a change didn't show up)
+#   ./dmse rebuild omni-84      # targeted CLEAN rebuild (use when a change is missing from the build)
 #   ./dmse run omni-84          # build + launch the Standalone
 #   ./dmse test                 # build + run the engine and converter test suites
 #   ./dmse format               # reformat all C++ to LLVM style (clang-format)
-#   ./dmse format --check       # ... report unformatted files instead, exit 1 if any
+#   ./dmse format --check       # ... report unformatted files only, exit 1 if any
 #   ./dmse package omni-84      # sign + notarize the macOS .pkg  (needs signing config)
 #   ./dmse package all          # ... all 13
 #   ./dmse tarball omni-84      # build the Linux .tar.gz
@@ -30,7 +30,7 @@
 #   ./dmse copy subc            # write the store and KVR descriptions (build/copy/)
 #   ./dmse copy all --dehlimusikk products.json  # ... every plugin, and update the site file
 #   ./dmse copy subc --published gumroad  # record that the store has the current text (or kvr, all)
-#   ./dmse copy subc --unreleased       # ... from the working copy, not the latest release tag
+#   ./dmse copy subc --unreleased       # ... from the working copy
 #   ./dmse indexnow all         # show which pages changed since the last ping
 #   ./dmse indexnow all --submit  # ... and tell Bing/Yandex about them (IndexNow)
 #   ./dmse configure            # (re)run cmake; also done automatically when needed
@@ -148,16 +148,16 @@ cmd_rebuild() {
     ensure_configured
     # Targeted clean rebuild: wipe ONLY this plugin's + the shared engine's build subdirs,
     # so their objects and generated BinaryData are forced to regenerate. This defeats stale
-    # incremental builds (timestamp skew can make cmake think things are up to date when they
-    # aren't — a change silently doesn't show up) WITHOUT the full-tree "rm -rf build" that
-    # also recompiles JUCE and every other plugin. Reach for this when a change (recipe,
-    # assets, or engine) doesn't appear after a normal `build`.
+    # incremental builds (timestamp skew can make cmake think stale things are up to date,
+    # and a change silently stays out of the build). JUCE and every other plugin keep their
+    # objects, which the full-tree "rm -rf build" would recompile. Reach for this when a
+    # change (recipe, assets, or engine) is missing after a normal `build`.
     while IFS='|' read -r dir tgt prod; do
         [ -d "$BUILD_DIR/$dir" ] && { info "Clean ${DIM}$BUILD_DIR/$dir$N"; rm -rf "${BUILD_DIR:?}/$dir"; }
     done <<< "$recs"
     local eng="$BUILD_DIR/dehli-musikk-sampler-engine"
     [ -d "$eng" ] && { info "Clean ${DIM}$eng$N (shared engine)"; rm -rf "$eng"; }
-    cmd_configure   # regenerate the removed build rules (fast — no compile)
+    cmd_configure   # regenerate the removed build rules (fast, configure only)
     cmd_build "$1" "${2:-standalone}"
 }
 
@@ -167,8 +167,8 @@ cmd_run() {
     [ "$(printf '%s\n' "$recs" | wc -l)" -eq 1 ] || die "\"$1\" matches more than one plugin — be specific. See: ./dmse list"
     local dir tgt prod; IFS='|' read -r dir tgt prod <<< "$recs"
     cmd_build "$1" standalone
-    # Locate the actual Standalone EXECUTABLE (not just any *.app shell — a stale/empty
-    # bundle would make `open` fail with "executable is missing"). On macOS the binary
+    # Locate the actual Standalone EXECUTABLE inside the *.app shell. A stale/empty
+    # bundle would make `open` fail with "executable is missing". On macOS the binary
     # lives at <prod>.app/Contents/MacOS/<prod>; on Linux it's a bare file.
     local app exe
     if [ "$(uname)" = "Darwin" ]; then
@@ -295,7 +295,7 @@ cmd_screenshots() {
     shift || true   # remaining args pass through to the renderer (e.g. --only Bass.png)
     ensure_configured
     info "Building the screenshot renderer"
-    # A build folder configured before the renderer existed does not know its
+    # A build folder configured before the renderer existed lacks its
     # target, and Make stops before CMake can notice, so configure and try again.
     cmake --build "$BUILD_DIR" --target DmseScreenshots 2>/dev/null || {
         cmd_configure
@@ -402,7 +402,7 @@ case "$cmd" in
     copy)           cmd_copy "$@" ;;
     indexnow|ping)  cmd_indexnow "$@" ;;
     help|-h|--help) cmd_help ;;
-    # Hidden helper for shell completion: fast (registry only, no cmake) list of the
+    # Hidden helper for shell completion: fast (registry only, skips cmake) list of the
     # plugin names + "all" that commands accept.
     __plugins) { registry | sed -E 's/\|.*//; s/-plugin$//'; echo all; } ;;
     *) die "unknown command \"$cmd\". Run  ./dmse help" ;;

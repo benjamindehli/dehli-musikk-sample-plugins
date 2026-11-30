@@ -7,15 +7,15 @@ a designed product page — hero, screenshot gallery, the full control manual an
 a collapsible release history — and writes it to <plugin>/docs/, which is what
 GitHub Pages serves ("Deploy from a branch", main, /docs).
 
-The README stays the single source of truth: never hand-edit docs/, it is
-overwritten on the next run. Run it through the workflow CLI:
+The README stays the single source of truth. docs/ is overwritten on the next
+run, so edit the README. Run it through the workflow CLI:
 
     ./dmse site omni-84
     ./dmse site all
 
 Screenshots are re-encoded for the web (max 1200 px wide, WebP when cwebp is
 installed, otherwise JPEG via sips/ImageMagick/Pillow) so a page weighs a few
-hundred KB instead of the 12 MB the raw PNGs would cost.
+hundred KB. The raw PNGs would cost 12 MB.
 
 Optional per-plugin overrides live in <plugin>/site.json (all keys optional):
 
@@ -54,19 +54,20 @@ BRAND_URL = "https://www.dehlimusikk.no/"
 # so the same person resolves across this site, the store and the record labels'
 # data; the organisation is keyed by its own home page.
 #
-# Both are deliberately published here as stubs: @id, type and name, and nothing
-# more. dehlimusikk.no describes the same two entities in full at the same @ids,
+# Both are deliberately published here as stubs: @id, type and name alone.
+# dehlimusikk.no describes the same two entities in full at the same @ids,
 # addresses, profiles, logo, founding date and the rest, so a crawler that
 # reconciles by @id already has them. Restating any of it on thirteen product
 # sites only creates a second copy to keep current, and the copies do fall
 # behind. Per-product profiles are a different matter and live in
-# plugin-data.json under "sameAs", because no other page states them.
+# plugin-data.json under "sameAs", because these pages are the only ones that
+# state them.
 AUTHOR_ID = "https://musicbrainz.org/artist/56639e59-2bb5-40bd-9d5a-97d964298b6f"
 AUTHOR_NAME = "Benjamin Dehli"
 PUBLISHER_ID = BRAND_URL
 # The pages are generated from each repository's README and are published from
 # that same repository, so they carry the repository's licence. GPL 3.0 only:
-# neither the LICENSE files nor the engine README offer the "or any later
+# the LICENSE files and the engine README both leave out the "or any later
 # version" option.
 CONTENT_LICENSE = "https://www.gnu.org/licenses/gpl-3.0.html"
 DEFAULT_STORE_URL = "https://store.dehlimusikk.no/"
@@ -82,8 +83,8 @@ ICON_SIZE = 256
 PLUGIN_DATA = SITE_DIR / "plugin-data.json"
 YOUTUBE_ID_RE = re.compile(r"(?:v=|/shorts/|youtu\.be/|/embed/)([A-Za-z0-9_-]{6,})")
 
-# Screenshots at or below this width are control close-ups, not full-GUI shots:
-# shown at their natural size instead of stretched across the column.
+# Screenshots at or below this width are control close-ups, shown at their
+# natural size.
 NARROW_SHOT_WIDTH = 700
 
 INTRO_SECTIONS = ("introduction", "description")
@@ -154,7 +155,7 @@ def run(cmd: list) -> bool:
 # ── image size probing (PNG / JPEG, stdlib only) ─────────────────────────────
 
 def image_size(path: Path):
-    """(width, height) for a PNG or JPEG, or None if it can't be determined."""
+    """(width, height) for a PNG or JPEG, or None when the size is unreadable."""
     try:
         with path.open("rb") as fh:
             head = fh.read(26)
@@ -336,14 +337,16 @@ class Images:
             return self.by_src[key]
 
         stem = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-        # Without an encoder the file is copied verbatim, so keep its real type.
+        # When the encoder tool is missing, the file is copied verbatim, so keep
+        # its real type.
         ext = self.encoder.ext if self.encoder.tool else source.suffix.lstrip(".").lower()
         entry = {
             "url": f"img/{stem}.{ext}",
             "path": self.out_dir / "img" / f"{stem}.{ext}",
             "source": source,
             "max_width": max_width,
-            # Without an encoder nothing is downscaled, so don't claim it was.
+            # When the encoder tool is missing, images keep their full size, so
+            # report that size.
             "size": scaled_size(image_size(source), max_width)
             if self.encoder.tool
             else image_size(source),
@@ -360,7 +363,7 @@ class Images:
                 entry["source"], entry["path"], entry.get("max_width", MAX_IMAGE_WIDTH)
             )
             self.written.add(entry["path"].name)
-            # A copy-as-is fallback is not downscaled, so re-read what was written.
+            # A copy-as-is fallback keeps its full size, so re-read what was written.
             if not encoded or not entry["size"]:
                 entry["size"] = image_size(entry["path"])
 
@@ -480,7 +483,7 @@ def make_table(rows):
         return {"type": "figure", "src": match.group(2), "alt": match.group(1), "caption": caption}
 
     # Several images side by side with a row of captions under them (EDB-Orgel's
-    # tabs). As a table this is far wider than the column; as figures it isn't.
+    # tabs). As a table this is far wider than the column. As figures it fits.
     if header and len(header) > 1 and all(IMG_RE.fullmatch(c) for c in header):
         captions = body[0] if body else []
         figures = []
@@ -565,7 +568,7 @@ class Renderer:
             return f'<h{level} id="{slug}">{anchor}{self.inline(block["text"])}</h{level}>'
 
         if kind == "para":
-            # A paragraph that is nothing but an image is really a figure.
+            # A paragraph that is an image alone is really a figure.
             match = IMG_RE.fullmatch(block["text"].strip())
             if match:
                 return self.figure(match.group(2), match.group(1), match.group(1))
@@ -715,9 +718,9 @@ def format_details(section):
     """(format names, operating systems, per-format entries) from 'Included formats'.
 
     The list reads "VST3 (macOS)", "Decent Sampler (macOS, Windows and Linux)",
-    which gives the badges, an accurate schema.org operatingSystem, and — kept
-    per entry rather than flattened — which platform each format actually runs
-    on, so the FAQ can say the plugin is macOS only without guessing.
+    which gives the badges, an accurate schema.org operatingSystem, and, kept
+    per entry, which platform each format actually runs on, so the FAQ can say
+    the plugin is macOS only from what the list states.
     """
     if not section:
         return [], [], []
@@ -764,8 +767,8 @@ def build_faq(title: str, description: str, entries, price, store_url: str, repo
     Every answer here is assembled from facts the repository already states: the
     'Included formats' list, the price in the shared data file, and the two
     paragraphs every README carries about the plugin being self-contained and
-    the samples not being in the repository. Nothing is invented, because an FAQ
-    that drifts from the manual is worse than no FAQ at all.
+    the samples being kept out of the repository. Every answer is taken from
+    those facts, because a drifting FAQ does more harm than a missing one.
     """
     faq = []
 
@@ -793,7 +796,7 @@ def build_faq(title: str, description: str, entries, price, store_url: str, repo
             )
         faq.append((f"Which formats does {title} come in?", answer + "."))
 
-    # Only claimed when the formats list actually says so, rather than assumed.
+    # Only claimed when the formats list actually says so.
     other_systems = [s for s in (sampler["systems"] if sampler else []) if s not in plugin_systems]
     if plugin_systems == ["macOS"] and other_systems:
         faq.append((
@@ -876,7 +879,8 @@ def answer_html(text: str) -> str:
     Google allows <a> inside an FAQ answer, so this one string can be both the
     paragraph on the page and the acceptedAnswer.text beside it, which is what
     keeps the two identical. Trailing sentence punctuation stays outside the
-    href: the full stop after a store URL ends the sentence, not the address.
+    href: the full stop after a store URL ends the sentence, and the address
+    stops before it.
     """
     out, last = [], 0
     for match in URL_RE.finditer(text):
@@ -924,7 +928,7 @@ def faq_node(faq, pages: str, title: str):
                 "@type": "Question",
                 "name": question,
                 # The same string the page shows, links and all, so the two
-                # cannot drift apart. answer_html must stay deterministic.
+                # always match. answer_html must stay deterministic.
                 "acceptedAnswer": {"@type": "Answer", "text": answer_html(answer)},
             }
             for question, answer in faq
@@ -936,8 +940,8 @@ def faq_node(faq, pages: str, title: str):
 
 SIZE_RE = re.compile(r"^([\d.]+)\s*(KB|MB|GB|TB)$", re.I)
 SIZE_UNITS = {"kb": 1e3, "mb": 1e6, "gb": 1e9, "tb": 1e12}
-# The rows a README labels as impulse responses are part of the effects, not of
-# the instrument's sampled sound, so they stay out of the sample totals.
+# The rows a README labels as impulse responses are part of the effects, apart
+# from the instrument's sampled sound, so they stay out of the sample totals.
 IR_LABEL_RE = re.compile(r"impulse response", re.I)
 
 
@@ -989,7 +993,7 @@ def spec_from_table(block):
 
 
 def spec_from_list(block):
-    """Omni-84 states the same facts as a bullet list rather than a table."""
+    """Omni-84 states the same facts as a bullet list."""
     fields = {}
     for item in block["items"]:
         raw = strip_markdown(item["text"])
@@ -1025,7 +1029,7 @@ def parse_spec(section):
 
     The README already renders this as a table a reader can see. Reading it here
     as well is what lets the same facts reach the page summary, the FAQ and the
-    structured data, instead of being locked inside a pipe table halfway down.
+    structured data, beyond the pipe table halfway down.
     """
     if not section:
         return {}
@@ -1045,7 +1049,7 @@ def build_glance(title: str, format_entries, systems, version, date, price, spec
 
     The plugin formats and the Decent Sampler library get a row each whenever
     they run on different platforms, which they do: flattening them into one
-    list of systems would say the plugin runs on Windows, and it does not.
+    list of systems would wrongly say the plugin runs on Windows.
     """
     rows = []
     plugin = [e for e in format_entries if DECENT_SAMPLER_NAME not in e["name"].lower()]
@@ -1235,7 +1239,8 @@ def upload_datetime(value: str):
     data file only carries a calendar date. Noon keeps that date intact in every
     timezone a viewer might be in, and the offset is Norway's for the date in
     question (EU summer time runs from the last Sunday in March to the last in
-    October), so the value stays deterministic without a tzdata dependency."""
+    October), so the value stays deterministic and tzdata stays out of the
+    dependencies."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value or ""):
         return None
     try:
@@ -1249,7 +1254,7 @@ def upload_datetime(value: str):
 
 # Google reads the duration as ISO 8601 in the structured data and as whole
 # seconds in the video sitemap, so it is stored once, in the ISO form, and
-# converted for the sitemap rather than written out twice.
+# converted for the sitemap.
 DURATION_RE = re.compile(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?")
 MAX_SITEMAP_DURATION = 28800  # what the video sitemap schema allows, eight hours
 
@@ -1278,7 +1283,7 @@ def video_duration(video, label: str):
     """(ISO 8601, seconds) for a video, warning once if it is missing or wrong.
 
     The watch page and the sitemap both ask, so the complaint is kept to one per
-    video: thirteen useful lines rather than twenty-six that repeat themselves.
+    video: thirteen useful lines. Twenty-six would repeat themselves.
     """
     def grumble(message: str) -> None:
         if label not in _DURATION_WARNED:
@@ -1327,7 +1332,7 @@ def video_clips(video, total_seconds, label: str):
             continue
         clips.append((name, start, end))
     clips.sort(key=lambda clip: clip[1])
-    # One chapter is not a chapter list, it is the video.
+    # One chapter is the whole video, so it gives an empty chapter list.
     return clips if len(clips) > 1 else []
 
 
@@ -1386,8 +1391,8 @@ def last_commit_date(path: Path):
                 trouble = detail[-1] if detail else f"git exited with {done.returncode}"
             elif ISO_DATE_RE.fullmatch(found):
                 date = found
-            # git ran and said nothing: the file simply has no commit yet, which
-            # is ordinary during a first run and not worth a warning.
+            # git ran with empty output: the file is still waiting for its first
+            # commit, which is ordinary during a first run, so it passes quietly.
         except OSError as exc:
             trouble = f"git could not be run: {exc}"
     if trouble:
@@ -1403,7 +1408,7 @@ def page_modified(plugin_dir: Path, release_date):
     last changed: the README it renders, the shared product data, and the
     generator and stylesheet that decide what the page looks like.
 
-    The release date is not that. A README gets corrected and expanded between
+    The release date is a different thing. A README gets corrected and expanded between
     releases, and every page was claiming the release date as its dateModified
     while carrying text written weeks later.
     """
@@ -1423,9 +1428,9 @@ def page_modified(plugin_dir: Path, release_date):
 
 
 def git_remote(plugin_dir: Path):
-    """(origin URL, why it could not be read).
+    """(origin URL, why reading it failed).
 
-    The two are told apart on purpose. A repository with no origin is a fact
+    The two are told apart on purpose. A missing origin is a fact
     about that repository; git failing to run is a fact about this machine, and
     is usually temporary. Reporting both as "no git remote" made a transient
     failure look like a settled answer and quietly stripped the page.
@@ -1452,7 +1457,7 @@ def stylesheet() -> str:
 
     At 3.6 kB compressed it is cheaper to send with the HTML than to make the
     browser discover it, request it and wait for it before painting anything.
-    The hero image is preloaded precisely so first paint is not held up, and an
+    The hero image is preloaded precisely so first paint starts early, and an
     external stylesheet put that wait straight back in front of it.
     """
     global _STYLESHEET
@@ -1500,8 +1505,9 @@ def _read_meta_uncached(plugin_dir: Path):
     if problem:
         # Everything that makes the page findable hangs off this URL: the
         # canonical link, the structured data, the sitemap and the watch pages.
-        # A checkout that fails to answer is a broken run, not a plugin without
-        # a remote, and publishing the stripped page would be the worse outcome.
+        # A checkout that fails to answer is a broken run, a different case from
+        # a plugin that lacks a remote, and publishing the stripped page would be
+        # the worse outcome.
         if (plugin_dir / ".git").exists():
             die(
                 f"{plugin_dir.name}: could not read the GitHub remote.\n"
@@ -1547,7 +1553,7 @@ def hero_alt(meta, readme_text: str, hero_src, title: str) -> str:
     The same sentence used to be asserted about all thirteen heroes: that the
     shot showed the controls and the on-screen keyboard. The hero is whichever
     screenshot is largest, or whatever heroImage names, and for EDB-Orgel that
-    is a tab with neither. The README already names every screenshot it embeds,
+    is a tab that shows other things. The README already names every screenshot it embeds,
     so the honest description is the one written next to that very image.
     """
     if meta.get("heroAlt"):
@@ -1628,10 +1634,10 @@ def relative_watch_path(index: int) -> str:
 
 
 def render_video(videos, title: str, pages=None) -> str:
-    """A click-to-load facade: no YouTube request until the reader asks for it.
+    """A click-to-load facade: the YouTube request waits until the reader asks for it.
 
-    No VideoObject is published here — the video is not this page's main content,
-    so it belongs to the watch page under video/, which this links to.
+    The VideoObject is published on the watch page under video/, which this links
+    to. The video is that page's main content, and a side part of this one.
     """
     videos = normalize_videos(videos)
     if not videos:
@@ -1642,7 +1648,7 @@ def render_video(videos, title: str, pages=None) -> str:
         ident = youtube_id(video["contentUrl"])
         name = pick_language(video.get("name")) or f"{title} demo"
         description = pick_language(video.get("description"))
-        # Warned about once per run, by the structured data, not here as well.
+        # Warned about once per run, by the structured data alone.
         seconds = duration_seconds(video.get("duration"))
         label = html.escape(f"Play video: {name}", quote=True)
         players.append(
@@ -1686,7 +1692,7 @@ def absolutize_images(text: str, images: Images, pages: str) -> str:
     """Point the README's image paths at the copies published beside the page.
 
     The README writes /Screenshots/Chords.png, which resolves against the
-    repository rather than the site. Every one of those has already been
+    repository. Every one of those has already been
     re-encoded into img/ by the time this runs, so the mapping is a lookup.
     """
     def replace(match):
@@ -1699,12 +1705,11 @@ def absolutize_images(text: str, images: Images, pages: str) -> str:
 
 
 def markdown_twin(ctx, readme_text: str) -> str:
-    """The page as markdown, for readers that would rather not parse HTML.
+    """The page as markdown, for readers that prefer markdown to HTML.
 
-    The README is already the manual, so it is carried over whole rather than
-    re-rendered: what is added in front of it is the part a reader of the page
-    gets and a reader of the raw README does not, which is the summary, the
-    links off the page and the FAQ.
+    The README is already the manual, so it is carried over whole, as written:
+    what is added in front of it is the part only a reader of the page gets,
+    which is the summary, the links off the page and the FAQ.
     """
     pages = ctx["pages"]
     out = [f"# {ctx['title']}", ""]
@@ -1764,7 +1769,7 @@ SELF_LINK_RE = re.compile(r"^\s*\**\[[^\]]+\]\(([^)\s]+)\)\**\s*$")
 
 
 def is_self_link(line: str, pages: str) -> bool:
-    """True for a line that is nothing but a link back to this very page."""
+    """True for a line that is only a link back to this very page."""
     match = SELF_LINK_RE.match(line)
     return bool(match and match.group(1).rstrip("/") == pages.rstrip("/"))
 
@@ -1773,8 +1778,7 @@ def build_root_llms(data, out_dir: Path = SITE_DIR / "user-site") -> None:
     """An llms.txt index of the instruments, for the user site to publish.
 
     Written next to the sitemap index and for the same reason: one URL at the
-    domain root that leads to all thirteen, rather than thirteen that have to be
-    found first.
+    domain root that leads to all thirteen, so each is found through it.
     """
     rows = []
     for plugin_dir in sorted(ROOT.glob("*-plugin")):
@@ -1834,8 +1838,8 @@ def watch_dir(out_dir: Path, index: int) -> Path:
 
 def build_watch_page(video, index: int, ctx) -> None:
     """A page whose main content is the video, which is what Google means by a
-    watch page: the player is real HTML the crawler can see, not a facade, and
-    the surrounding text is about the video rather than the instrument manual."""
+    watch page: the player is real HTML the crawler can see, and the
+    surrounding text is about the video."""
     ident = youtube_id(video["contentUrl"])
     name = pick_language(video.get("name")) or f"{ctx['title']} demo"
     description = pick_language(video.get("description")) or f"A demonstration of {ctx['title']}."
@@ -1854,7 +1858,7 @@ def build_watch_page(video, index: int, ctx) -> None:
     for fmt in ctx["formats"]:
         badges.append(f'<span class="badge">{esc(fmt)}</span>')
 
-    # Built by name, not by position in the graph: uploadDate was once assigned
+    # Built by name: uploadDate was once assigned
     # through graph[1] and silently moved onto the breadcrumb when a node was
     # inserted ahead of it.
     video_node = {
@@ -2035,13 +2039,13 @@ def build_root_sitemap(data, out_dir: Path = SITE_DIR / "user-site") -> None:
     """A sitemap index for the user site, benjamindehli.github.io.
 
     A robots.txt only counts at the domain root, so the one each project site
-    generates is never read and none of the plugin sitemaps are discoverable on
-    their own. Publishing this index from the user site's own repository is what
+    generates goes unread, and each plugin sitemap needs a link from the root to
+    be found. Publishing this index from the user site's own repository is what
     makes all thirteen reachable from one URL. Written for every plugin in the
-    workspace, not only the ones being built, so a single plugin run cannot
-    truncate the index.
+    workspace, including the ones outside this run, so a single plugin run keeps
+    the index whole.
 
-    No robots.txt is written here: the user site already has one, with the
+    The robots.txt stays the user site's own: it already has one, with the
     sitemaps of its other projects in it, and a generated file that has to be
     copied over the top of it would quietly drop them.
     """
@@ -2097,7 +2101,7 @@ def build_root_sitemap(data, out_dir: Path = SITE_DIR / "user-site") -> None:
 def build_404_page(ctx) -> None:
     """GitHub Pages serves this for any missing path under the site, including
     deep ones, and the browser keeps that URL — so every asset link here has to
-    be root relative rather than relative to the page."""
+    be root relative."""
     base = urllib.parse.urlparse(ctx["pages"]).path  # e.g. /Omni-84/
     esc = lambda value: html.escape(str(value), quote=True)  # noqa: E731
     icon_tag = f'<img src="{base}img/icon.png" alt="">' if ctx["icon"] else ""
@@ -2176,7 +2180,7 @@ def build_page(plugin_dir: Path, out_dir: Path, encoder: Encoder, data=None) -> 
         warn(f"{plugin_dir.name}: no entry in {PLUGIN_DATA.name} for \"{title}\"")
 
     # A README may link to this very page near the top; that link is noise once
-    # the reader is already on it, and it must not be mistaken for the tagline.
+    # the reader is already on it, and it must be kept apart from the tagline.
     if meta.get("pages"):
         own_url = meta["pages"].rstrip("/")
         intro = [b for b in intro if not (b["type"] == "para" and own_url in b["text"])]
@@ -2420,12 +2424,13 @@ def seo_description(title: str, tagline: str) -> str:
 def product_pages(meta):
     """(English, Norwegian) pages for the instrument on dehlimusikk.no, from sameAs.
 
-    Deliberately linked rather than declared as hreflang alternates. hreflang
-    says two URLs are the same content in another language and is only honoured
-    when both sides point at each other. Neither is true here: this page carries
-    the whole manual, the pages on dehlimusikk.no do not, and those two already
-    form their own no/en pair, so they will never point back at this one. A link
-    tells a Norwegian reader where to go without making a claim that is false.
+    Deliberately a plain link. Declaring hreflang alternates would need two
+    conditions. hreflang says two URLs are the same content in another
+    language and is only honoured when both sides point at each other.
+    Both conditions fail here: this page carries the whole manual, the pages on
+    dehlimusikk.no carry the description, and those two already form their own
+    no/en pair, so they point at each other alone. A link tells a Norwegian
+    reader where to go and claims only what is true.
     """
     urls = [u for u in (meta.get("sameAs") or []) if "dehlimusikk.no/" in u and "/products/" in u]
     english = next((u for u in urls if "/en/products/" in u), None)
@@ -2437,8 +2442,8 @@ def json_ld_ids(meta, pages, plugin_dir: Path):
     """The @ids that tie these pages to the same entities as dehlimusikk.no.
 
     They come from the data file so both sites can be kept in step by hand, but
-    the website id has to be this page's real URL or the entity points nowhere,
-    so a disagreement with the repository's actual Pages URL is reported.
+    the website id has to be this page's real URL or the entity points at a
+    missing page, so a disagreement with the repository's actual Pages URL is reported.
     """
     ids = dict(meta.get("jsonLdIds") or {})
     derived = f"{pages}#website" if pages else None
@@ -2468,12 +2473,12 @@ def site_root(pages: str) -> str:
 
 
 def breadcrumb_node(identifier: str, trail):
-    """A trail of (name, url) pairs, so results show the path rather than a URL.
+    """A trail of (name, url) pairs, so results show the path as names.
 
     Every step stays on this domain. A breadcrumb states where the page sits in
-    the hierarchy it is published in, so opening the trail on another site was
-    describing a position this page does not occupy, and search engines drop a
-    trail that wanders off the host rather than showing it.
+    the hierarchy it is published in, so opening the trail on another site
+    described the page as sitting somewhere else, and search engines drop a
+    trail that wanders off the host.
     """
     return {
         "@type": "BreadcrumbList",
@@ -2486,8 +2491,8 @@ def breadcrumb_node(identifier: str, trail):
 
 
 def webpage_node(ctx):
-    """The product page itself. Without it the graph jumps from the site to the
-    instrument and never says what this particular page is about."""
+    """The product page itself. It is the step between the site and the
+    instrument in the graph, and it says what this particular page is about."""
     node = {
         "@type": "WebPage",
         "@id": ctx["pages"],
@@ -2499,7 +2504,7 @@ def webpage_node(ctx):
         "mainEntity": {"@id": ctx["ids"]["product"]},
         "breadcrumb": {"@id": ctx["pages"] + "#breadcrumb"},
     }
-    # The FAQ is a part of this page, not the whole of it: typing the product
+    # The FAQ is one part of this page: typing the product
     # page itself as an FAQPage would claim the manual is a list of questions.
     if ctx.get("faq"):
         node["hasPart"] = {"@id": ctx["pages"] + "#faq"}
@@ -2541,11 +2546,11 @@ def software_requirements(entries) -> str:
 
     operatingSystem already carries the platforms, so this is the other half:
     a host for the plugin formats, the Decent Sampler application for the
-    library, and nothing at all for the standalone build.
+    library, and the standalone build stands on its own.
     """
     names = [e["name"] for e in entries]
     hosted = [n for n in names if n in ("VST3", "AU", "AAX", "CLAP", "VST")]
-    # Alternatives, not prerequisites: one format or the other, never both.
+    # Alternatives: one format or the other, each enough by itself.
     parts = []
     if hosted:
         parts.append(f"a host that loads {' or '.join(hosted)} for the plugin version")
@@ -2569,7 +2574,7 @@ def structured_data(**ctx) -> str:
     # Also a Product when there is a price to pay, so the offer below is read by
     # the shopping surfaces as well as the software ones. A free instrument stays
     # SoftwareApplication alone: merchant listings require a price above zero, so
-    # typing a free product as Product invites a warning for no benefit, and
+    # typing a free product as Product only invites a warning, and
     # isAccessibleForFree already says what there is to say.
     paid = ctx.get("price") and float(ctx["price"]["minimum"]) > 0
     entity = {
@@ -2581,7 +2586,7 @@ def structured_data(**ctx) -> str:
         "applicationCategory": "MultimediaApplication",
         "applicationSubCategory": "Sample library / virtual instrument",
         # Where to get it is stated once, by offers.url below: downloadUrl means
-        # a link to the binary itself, which a store page is not.
+        # a link to the binary itself, and the store link points to a page.
         "author": {"@id": AUTHOR_ID},
         "publisher": {"@id": PUBLISHER_ID},
     }
@@ -2592,8 +2597,8 @@ def structured_data(**ctx) -> str:
     requirements = software_requirements(ctx.get("format_entries") or [])
     if requirements:
         entity["softwareRequirements"] = requirements
-    # The space the audio takes, which is the figure a buyer needs. Not fileSize:
-    # that means the size of the package itself, and the samples ship losslessly
+    # The space the audio takes, which is the figure a buyer needs. fileSize
+    # would mean the size of the package itself, and the samples ship losslessly
     # compressed, so the download is smaller than the audio it unpacks to.
     if (ctx.get("spec") or {}).get("size"):
         entity["storageRequirements"] = ctx["spec"]["size"]
@@ -2619,8 +2624,8 @@ def structured_data(**ctx) -> str:
     offer = {"@type": "Offer", "url": ctx["store_url"], "availability": "https://schema.org/InStock"}
     if price:
         # Google reads offers.price; the store is pay what you want, so the
-        # minimum is also published as a minPrice so the figure is not read as
-        # a fixed one.
+        # minimum is also published as a minPrice so the figure reads as a
+        # minimum.
         offer["price"] = price["minimum"]
         offer["priceCurrency"] = price["currency"]
         if price["payWhatYouWant"]:
@@ -2634,9 +2639,9 @@ def structured_data(**ctx) -> str:
             entity["isAccessibleForFree"] = True
     entity["offers"] = offer
 
-    # The demo videos are described on their own watch pages, not here: a product
-    # page is not a watch page, and Google will not index a video that is only a
-    # click-to-load facade in the markup.
+    # The demo videos are described on their own watch pages. Google indexes a
+    # video only when it is the page's main content and its player is real
+    # markup, and here it is a click-to-load facade on a product page.
     crumbs = breadcrumb_node(
         pages + "#breadcrumb", [(AUTHOR_NAME, site_root(pages)), (ctx["title"], pages)]
     )
@@ -2650,7 +2655,7 @@ def structured_data(**ctx) -> str:
 
 
 # Thumbnails of the other instruments, and the icon every plugin shares. Both
-# appear on the page but belong to it no more than a nameplate does: the
+# appear on the page, but each belongs elsewhere: the
 # thumbnail is a downscaled copy of another product's hero, which that product's
 # own page already lists, and the icon is byte-identical across all thirteen.
 NOT_OUR_IMAGE = ("more-", "icon.")
@@ -2763,7 +2768,7 @@ def page_html(**ctx) -> str:
     topbar_icon = f'<img src="{ctx["icon"]}" alt="">' if ctx["icon"] else ""
     favicon = f'<link rel="icon" href="{ctx["icon"]}">' if ctx["icon"] else ""
     canonical = f'<link rel="canonical" href="{esc(ctx["pages"])}">' if ctx.get("pages") else ""
-    # The same page as markdown, for anything that would rather not parse HTML.
+    # The same page as markdown, for anything that prefers markdown to HTML.
     markdown_link = (
         '<link rel="alternate" type="text/markdown" href="llms.txt" '
         f'title="{esc(ctx["title"])} as markdown">'
@@ -2791,7 +2796,7 @@ def page_html(**ctx) -> str:
         )
 
     # og:type is product, so the price belongs in the card as well as in the
-    # structured data. Pay what you want has no OG equivalent, so this is the
+    # structured data. OG prices are fixed, so for pay what you want this is the
     # minimum, which is what offers.price says too.
     og_product = ""
     if ctx.get("price"):
@@ -2850,7 +2855,7 @@ def page_html(**ctx) -> str:
     )
     # hreflang and lang on the anchor are advisory: they say the page at the end
     # of this link is in Norwegian. That is different from rel="alternate", which
-    # would claim it is this page translated, and it is not.
+    # would wrongly claim it is this page translated.
     norwegian_link = (
         f'<a href="{esc(ctx["product_page_no"])}" hreflang="no" lang="no" '
         'target="_blank" rel="noopener">På norsk</a>'
@@ -3000,7 +3005,7 @@ def page_html(**ctx) -> str:
 
 # Compared byte for byte. Everything else is a picture, which each image tool
 # encodes a little differently (sips on a Mac, cwebp, Pillow), so pictures are
-# compared by name only: the right files are there and no stale ones are left.
+# compared by name only: the right files are there, and only those.
 TEXT_SUFFIXES = {".html", ".xml", ".txt", ".md", ".json", ".css", ""}
 IGNORED_NAMES = {".DS_Store"}
 
@@ -3038,10 +3043,10 @@ def stale_files(committed: Path, fresh: Path):
 
 def check_sites(names, out, encoder: Encoder, data) -> int:
     """Builds every named site, and the user-site files, into a temporary
-    folder and compares them with what is committed. Writes nothing.
+    folder and compares them with what is committed. Leaves every file as it is.
 
-    A README edited without running ./dmse site leaves its product page behind
-    with nothing to say so. This is what says so.
+    When a README changes and ./dmse site has yet to run, its product page falls
+    behind silently. This is what says so.
     """
     stale = 0
     with tempfile.TemporaryDirectory() as folder:

@@ -4,27 +4,27 @@ Shared, product neutral tooling for **all** the plugins. The examples below use 
 Package any other plugin by overriding a few env vars (see *Packaging any plugin*). There
 are two macOS paths:
 
-- **Path B, Developer ID (paid):** a signed and notarized `.pkg` with no Gatekeeper
-  warning. Needs the $99/yr Apple Developer Program. This is the current path for the
+- **Path B, Developer ID (paid):** a signed and notarized `.pkg` that Gatekeeper
+  opens cleanly. Needs the $99/yr Apple Developer Program. This is the current path for the
   macOS installers.
-- **Path A, Free (ad-hoc):** no Apple Developer account. Ships an unsigned `.pkg` that
+- **Path A, Free (ad-hoc):** skips the Apple Developer account. Ships an unsigned `.pkg` that
   buyers open once with right-click ▸ Open. Fallback only.
 - **Windows:** an **unsigned** Inno Setup installer for the VST3 and Standalone, built on
-  GitHub, zipped with the sample pack on your Mac. There is no code-signing cert by
+  GitHub, zipped with the sample pack on your Mac. The code-signing cert is left out by
   choice, so buyers get a one-time SmartScreen warning (see §3b).
 - **Linux:** a tarball with a per-user `install.sh`, built on GitHub the same way.
 
 > Build host: macOS packaging happens on your Mac. The Windows installers and Linux
-> tarballs are built without samples by `.github/workflows/release-builds.yml` on GitHub's
-> runners, since the sample packs are paid content and never go to GitHub. The packs are
-> added on your Mac afterwards, so no Windows or Linux machine is needed.
+> tarballs are built with the samples left out by `.github/workflows/release-builds.yml`
+> on GitHub's runners, since the sample packs are paid content and stay off GitHub. The
+> packs are added on your Mac afterwards, so a Mac is the only machine you need.
 
 ## Packaging any plugin, or all of them
 
 CMake emits each plugin's identity (product name, bundle id, plugin dir, version, Windows
 installer GUID) at configure time into `build/dmse_plugins/<Target>.json`, straight from
-that plugin's `dmse_add_plugin(...)` call. The drivers read those files, so you never type
-identity values by hand:
+that plugin's `dmse_add_plugin(...)` call. The drivers read those files, so CMake supplies
+the identity values:
 
 ```bash
 # macOS: everything (build + sign + notarize each product)
@@ -52,7 +52,7 @@ for packed plugins are correspondingly large, since the samples live there. The
 `omni84-notary` profile authenticates your Apple account, so it works for every plugin.
 
 To package one plugin by hand, pass the five identity vars explicitly (they are required,
-there are no defaults). The values come from `build/dmse_plugins/<Target>.json`:
+each set explicitly). The values come from `build/dmse_plugins/<Target>.json`:
 
 ```bash
 cmake --build build --target <TARGET>_All
@@ -67,7 +67,7 @@ PRODUCT="…" BUNDLE_ID="…" PLUGIN_DIR="…" TARGET="…" VERSION="…" \
 
 ## 1. macOS, Path A: Free (ad-hoc)  ← current
 
-No account, no certs. Ad-hoc signing just makes the binaries runnable on Apple Silicon.
+This path skips the account and the certs. Ad-hoc signing just makes the binaries runnable on Apple Silicon.
 The installer is unsigned, so buyers get a one-time Gatekeeper prompt.
 
 ```bash
@@ -131,8 +131,8 @@ Result: `omni-84-plugin/packaging/macos/build/Omni-84-<version>.pkg` (unsigned).
      --apple-id you@example.com --team-id <TEAMID> --password <app-specific-password>
    ```
 
-   The secret lives in the login keychain. **Never commit the `.p8`, `.p12`, or
-   passwords.** `.gitignore` already blocks them.
+   The secret lives in the login keychain. **Keep the `.p8`, `.p12` and
+   passwords out of git.** `.gitignore` already blocks them.
 
 ### 2b. Build + package + notarize
 
@@ -154,7 +154,7 @@ spctl --assess --type install --verbose=2 Omni-84-<version>.pkg   # "accepted"
 
 ## 3. Windows
 
-The installers are **unsigned** (no code-signing certificate, by choice), so buyers get a
+The installers are **unsigned** (the code-signing certificate is left out by choice), so buyers get a
 one-time SmartScreen warning. See the buyer note in §3b.
 
 ### 3a. How the installer is made
@@ -166,14 +166,14 @@ builds each `<Target>_All` and passes the per-product defines to Inno Setup. The
 the `windows-installers-without-samples` artefact, one `<name>-<version>-Setup.exe` per
 plugin.
 
-The installer holds no samples. The converter puts a plugin's impulse responses in `samples.pak` with its samples, so the binaries built on GitHub need neither. When run, it takes `samples.pak` and `samples.pak.json`
+The samples stay outside the installer. The converter puts a plugin's impulse responses in `samples.pak` with its samples, so the binaries built on GitHub take both from the pack. When run, it takes `samples.pak` and `samples.pak.json`
 from its own folder, and it stops with a message before installing anything if they are
 missing, which is what happens when Setup.exe is run from inside the zip. It installs the
 VST3 to `C:\Program Files\Common Files\VST3`, the Standalone to
 `C:\Program Files\DehliMusikk\<name>` and the sample pack to `C:\ProgramData\DehliMusikk\<name>\`
 (where the engine looks).
 
-The same workflow builds the Linux tarballs without a `samples/` folder, as the
+The same workflow builds the Linux tarballs with the `samples/` folder left out, as the
 `linux-tarballs-without-samples` artefact. Its `install.sh` copies the pack from there.
 
 Running `make_installers.ps1` on a Windows machine with Visual Studio, CMake and Inno Setup
@@ -198,11 +198,11 @@ and the `Setup.exe` removes the warning. That is the only thing a cert buys here
    zips GitHub gives or unzipped. It adds each plugin's sample pack and writes, into
    `build/bundle/`, one `<name>-<version>-windows.zip` (Setup.exe with the pack beside it
    and an `Install.txt` with §3b's note) and one `<name>-<version>-linux-x86_64.tar.gz` per
-   plugin, with their checksums in `SHA256SUMS.txt`. It refuses a download whose version
-   is not the one in the plugin's `CMakeLists.txt`.
+   plugin, with their checksums in `SHA256SUMS.txt`. It accepts a download only when its
+   version matches the one in the plugin's `CMakeLists.txt`.
 4. Upload the zips and tarballs to the store with their checksums.
 
-The Windows and Linux builds are not tested on hardware, so say so where they are offered.
+The Windows and Linux builds are untested on hardware, so say so where they are offered.
 
 ---
 
@@ -218,7 +218,7 @@ dmse_add_plugin(StyloPoly
 ```
 Reconfigure (`cmake -B build`) and the packagers pick it up automatically via
 `build/dmse_plugins/<Target>.json`, so the binary, artifact names, and installer metadata
-can never disagree.
+always agree.
 
 A release also writes a new section into the plugin's `README.md`, which is what the
 published product page is generated from. Once the version and the release notes are
@@ -240,5 +240,5 @@ leaves the published pages advertising the previous version.
 - **Trademark:** "Omnichord" and "Suzuki" are Suzuki's marks. Settle the product naming and
   branding with legal before public sale (PLAN.md risk #4).
 - **Paid samples stay private:** the installer embeds the generated `assets/` bundle, which
-  is not in the public repo. Regenerate it with `dmse_convert` from your private library
+  stays out of the public repo. Regenerate it with `dmse_convert` from your private library
   before building for release.
