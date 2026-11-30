@@ -4,11 +4,11 @@
 # libcurl4-openssl-dev is for the update check, which reaches an https address
 # (see the engine's DmsePlugin.cmake).
 #
-# Written as a retry loop because plain `apt-get update` is not reliable on the
+# Written as a retry loop because plain `apt-get update` sometimes fails on the
 # hosted runners. The Azure mirror is often unreachable (four `Ign` lines, then a
-# fallback to archive.ubuntu.com) and the fallback sometimes stalls mid-fetch
-# rather than failing. A stall is the bad case: apt sits there, the step never
-# fails, and the job runs to the workflow timeout. So every attempt gets its own
+# fallback to archive.ubuntu.com) and the fallback sometimes stalls mid-fetch.
+# A stall is the bad case: apt sits there, the step keeps running, and the job
+# runs to the workflow timeout. So every attempt gets its own
 # wall clock from `timeout`, which turns a stall into a failed attempt this loop
 # can retry on a hopefully healthier mirror.
 set -euo pipefail
@@ -27,14 +27,15 @@ PACKAGES=(
 PACKAGES+=("$@")
 
 # Acquire::Retries makes apt itself retry a failed mirror before giving up, and
-# the two Timeout options bound a single connection: without them apt's default
-# is patient enough that the outer `timeout` is the only thing that ever fires.
+# the two Timeout options bound a single connection. apt's own default
+# timeouts are long enough that the outer `timeout` would be the only one that
+# ever fires.
 apt_retry() {
     local what="$1" attempt
     for attempt in 1 2 3; do
         # 180 s three times over, plus the backoff, is 9.5 min: comfortably
         # inside the 10 min step timeout in the workflows, so a wedged mirror
-        # ends in the error message below rather than a killed step.
+        # ends in the error message below, before the step timeout kills the step.
         if timeout 180 sudo -E apt-get \
             -o Acquire::Retries=3 \
             -o Acquire::http::Timeout=20 \

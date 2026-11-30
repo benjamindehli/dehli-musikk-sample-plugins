@@ -3,7 +3,8 @@
 # root CMakeLists.txt adds, for the workflows that build the workspace.
 #
 # The repos are public under github.com/benjamindehli. Their names differ from
-# the local folder names (no "-plugin" suffix, different casing), so each is
+# the local folder names (they drop the "-plugin" suffix and use different
+# casing), so each is
 # cloned into the folder the root CMake expects. All 13 plugins must be present
 # for the workspace to configure.
 set -euo pipefail

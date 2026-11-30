@@ -2,19 +2,19 @@
 #
 # pluginval is a host that loads a plugin and misuses it on purpose: odd block
 # sizes, parameters set from the wrong thread, state saved and restored
-# mid-render, buses enabled that nothing asked for, and the editor opened and
-# closed. The engine's own tests drive the processor directly, so none of that
-# is reachable from them.
+# mid-render, buses enabled unasked, and the editor opened and closed. The
+# engine's own tests drive the processor directly, so only a host such as
+# pluginval reaches any of that.
 #
 # The instruments are built from the heads of their repos, cloned beside the
-# engine as the Windows build does. The sample packs are paid content and not
-# in any repo, so every instrument here loads without its samples: it opens,
-# shows its face and its missing-samples notice, and plays nothing. That is the
+# engine as the Windows build does. The sample packs are paid content kept out
+# of every repo, so every instrument here loads with its samples missing: it
+# opens, shows its face and its missing-samples notice, and stays silent. That is the
 # path this validates, and it is the one a player meets after a failed install.
 #
-# The engine and the instruments live in their own repos, so a change there
-# does not start this. The weekly run is what catches one, with a seed nobody
-# chose (see run-pluginval.sh).
+# The engine and the instruments live in their own repos. A push starts this
+# workflow only when it lands on main in this repo. The weekly run is what
+# catches a change in the others, with a random seed (see run-pluginval.sh).
 
 name: pluginval
 
@@ -52,8 +52,8 @@ jobs:
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
 
-      # The VST3s alone. The standalone apps, the converter and DMSE Studio are
-      # not loaded by pluginval.
+      # The VST3s alone. pluginval loads plugins, so the standalone apps, the
+      # converter and DMSE Studio stay out of this build.
       - name: Build every VST3
         run: |
           targets=$(cmake --build build --target help | grep -oE '[A-Za-z0-9]+_VST3' | sort -u)

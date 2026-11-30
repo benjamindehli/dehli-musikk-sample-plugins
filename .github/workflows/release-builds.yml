@@ -1,8 +1,8 @@
-# The Windows installers and Linux tarballs for every instrument, without their
+# The Windows installers and Linux tarballs for every instrument, minus their
 # samples.
 #
-# The sample packs are paid content and never go to GitHub, so what this builds
-# carries no sound. Setup.exe takes samples.pak and samples.pak.json from the
+# The sample packs are paid content and stay off GitHub, so what this builds
+# is silent. Setup.exe takes samples.pak and samples.pak.json from the
 # folder it is run from, and install.sh takes them from its samples/ folder.
 # `./dmse bundle` on the Mac adds each instrument's pack to the two
 # artefacts below, giving one zip (Windows) or tar.gz (Linux) per instrument
@@ -10,7 +10,7 @@
 #
 # The instruments are built from the heads of their repos, cloned beside the
 # engine by fetch-siblings.sh, so run this once every release commit is on
-# GitHub. The installers are not code-signed, by choice, so Windows shows a
+# GitHub. The installers are unsigned, by choice, so Windows shows a
 # SmartScreen warning the first time (see packaging/PACKAGING.md).
 
 name: Windows and Linux builds
@@ -48,8 +48,8 @@ jobs:
         # for moduleinfo.json, plus the copy) walks a path that repeats the product name
         # (…\Voltage Controlled Cassette Organ.vst3\Contents\x86_64-win\…vst3) and tips
         # past Windows MAX_PATH (260) for the longest-named plugin. A short build root
-        # keeps every artefact path under the limit. Also: no pinned VS generator — let
-        # CMake auto-detect (the runner's VS is newer than 2022); -A keeps it multi-config
+        # keeps every artefact path under the limit. Also: CMake auto-detects the VS
+        # generator (the runner's VS is newer than 2022); -A keeps it multi-config
         # so artefacts stay under Release\.
         run: cmake -B C:\b -A x64
 
@@ -61,7 +61,7 @@ jobs:
         shell: pwsh
         env:
           BUILD_DIR: 'C:\b'          # same short build root as above (MAX_PATH)
-        # Found rather than named, so a new major version of Inno Setup still works.
+        # Found by a search of Program Files, so a new major version of Inno Setup still works.
         run: |
           $env:ISCC = (Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' | Select-Object -First 1).FullName
           if (-not $env:ISCC) { Write-Error "ISCC.exe not found" }
@@ -77,7 +77,7 @@ jobs:
 
   linux:
     name: Linux tarballs
-    # The oldest hosted Ubuntu, so the binaries need no newer glibc than 2.35.
+    # The oldest hosted Ubuntu, so the binaries run on glibc 2.35 and newer.
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
@@ -97,9 +97,9 @@ jobs:
       - name: Configure
         run: cmake -B build-linux -DCMAKE_BUILD_TYPE=Release
 
-      # Builds each instrument's VST3 and Standalone, then its tarball. With no
-      # pack in the repo, a tarball has no samples/ folder until ./dmse bundle
-      # adds one.
+      # Builds each instrument's VST3 and Standalone, then its tarball. The pack
+      # lives outside the repo, so a tarball gets its samples/ folder when
+      # ./dmse bundle adds one.
       - name: Build every instrument and its tarball
         env:
           BUILD_DIR: build-linux
